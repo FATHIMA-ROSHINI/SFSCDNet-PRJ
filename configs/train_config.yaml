@@ -1,0 +1,141 @@
+# Model configuration
+model:
+  name: 'SFSCDNet'
+  num_classes: 7  # Number of land-cover classes
+  in_channels: 3  # RGB images
+  pretrained: False
+  pretrained_weights: ''  # Path to pretrained weights if any
+
+# Data configuration
+data:
+  root_dir: 'data/SECOND'  # Update this to your dataset path
+  train_dir: 'data/SECOND/train'
+  val_dir: 'data/SECOND/val'
+  test_dir: 'data/SECOND/test'
+  num_workers: 4
+  
+  # Data augmentation
+  train_transform:
+    # Spatial transformations
+    hflip_prob: 0.5
+    vflip_prob: 0.5
+    rotate_prob: 0.5
+    rotate_limit: 15
+    scale_limit: 0.1
+    shift_limit: 0.1
+    
+    # Color jitter
+    brightness_limit: 0.2
+    contrast_limit: 0.2
+    hue_shift_limit: 20
+    sat_shift_limit: 30
+    val_shift_limit: 20
+    
+    # Normalization (ImageNet stats)
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+  
+  val_transform:
+    # Only normalization for validation
+    mean: [0.485, 0.456, 0.406]
+    std: [0.229, 0.224, 0.225]
+
+# Training configuration
+training:
+  epochs: 100
+  batch_size: 4
+  lr: 0.001
+  weight_decay: 1e-4
+  momentum: 0.9
+  
+  # Learning rate scheduling
+  lr_scheduler:
+    name: 'ReduceLROnPlateau'
+    mode: 'min'
+    factor: 0.5
+    patience: 5
+    min_lr: 1e-6
+  
+  # Loss weights
+  alpha: 1.0  # Weight for semantic segmentation loss
+  beta: 1.0   # Weight for change detection loss
+  gamma: 0.5  # Weight for semantic consistency loss
+  
+  # Checkpointing
+  save_interval: 5  # Save checkpoint every N epochs
+  resume: ''  # Path to checkpoint to resume training
+
+# Model architecture
+architecture:
+  # Encoder
+  encoder:
+    base_model: 'resnet18'  # or 'vgg16', 'resnet34', etc.
+    pretrained: True
+    freeze_encoder: False
+  
+  # Decoder
+  decoder:
+    use_attention: True
+    use_skip_connections: True
+    
+  # Attention modules
+  attention:
+    use_channel_attention: True
+    use_spatial_attention: True
+    reduction_ratio: 16
+  
+  # Differentiable binarization
+  db:
+    kernel_size: 3
+    beta: 1.0  # Scale factor for binarization
+
+# Logging and visualization
+logging:
+  log_dir: 'runs/exp1'  # Directory to save logs and checkpoints
+  checkpoint_dir: 'checkpoints'
+  tensorboard: True
+  log_interval: 10  # Log training status every N batches
+  
+  # Visualization
+  num_visualize: 4  # Number of samples to visualize per epoch
+  class_names: [
+    'Background', 'Buildings', 'Trees', 'Low Vegetation', 
+    'Water', 'Non-Vegetated Ground', 'Playgrounds'
+  ]
+  color_map: [
+    [0, 0, 0],       # Background - Black
+    [255, 0, 0],     # Buildings - Red
+    [0, 255, 0],     # Trees - Green
+    [0, 255, 255],   # Low Vegetation - Cyan
+    [0, 0, 255],     # Water - Blue
+    [255, 255, 0],   # Non-Vegetated Ground - Yellow
+    [255, 0, 255]    # Playgrounds - Magenta
+  ]
+
+# Evaluation
+evaluation:
+  metrics: ['accuracy', 'precision', 'recall', 'f1', 'iou', 'sek']
+  eval_interval: 1  # Evaluate on validation set every N epochs
+  save_predictions: True
+  output_dir: 'results/predictions'
+
+# System
+system:
+  seed: 42
+  gpu: 0  # GPU ID to use (-1 for CPU)
+  num_workers: 4
+  pin_memory: True
+  deterministic: True  # For reproducibility
+
+# Paths
+paths:
+  data: 'data/'
+  models: 'models/'
+  logs: 'logs/'
+  results: 'results/'
+  
+# Experiment tracking
+experiment:
+  name: 'sfscdnet_exp1'
+  tags: ['baseline', 'resnet18', 'attention']
+  notes: 'Initial training run with default parameters'
