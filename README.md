@@ -14,17 +14,17 @@ SFSCDNet is a deep learning model for semantic change detection in bi-temporal s
 
 ## Requirements
 
-- Python 3.7+
+- Python 3.8+
 - PyTorch 1.9.0+
 - torchvision 0.10.0+
-- Other dependencies listed in `requirements.txt`
+- NVIDIA GPU with CUDA (recommended for training)
 
 ## Installation
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/yourusername/SFSCDNet.git
-   cd SFSCDNet
+   git clone https://github.com/FATHIMA-ROSHINI/SFSCDNet-PRJ.git
+   cd SFSCDNet-PRJ
    ```
 
 2. Create and activate a conda environment:
@@ -40,24 +40,27 @@ SFSCDNet is a deep learning model for semantic change detection in bi-temporal s
 
 ## Dataset Preparation
 
-1. Download the SECOND dataset and organize it in the following structure:
-   ```
-   data/
-   └── SECOND/
-       ├── train/
-       │   ├── A/               # Time 1 images
-       │   ├── B/               # Time 2 images
-       │   ├── label_A/         # Semantic labels for time 1
-       │   ├── label_B/         # Semantic labels for time 2
-       │   └── change/          # Binary change maps
-       ├── val/                 # Same structure as train
-       └── test/                # Same structure as train
-   ```
+### Option 1: SECOND Dataset (Recommended)
+Download the SECOND dataset from the official source and organize it:
 
-2. Run the data preparation script:
-   ```bash
-   python src/prepare_data.py --config configs/train_config.yaml
-   ```
+```
+data/
+└── SECOND/
+    ├── train/
+    │   ├── A/               # Time 1 images
+    │   ├── B/               # Time 2 images
+    │   ├── label_A/         # Semantic labels for time 1
+    │   ├── label_B/         # Semantic labels for time 2
+    │   └── change/          # Binary change maps
+    ├── val/                 # Same structure as train
+    └── test/                # Same structure as train
+```
+
+### Option 2: Custom Dataset
+Create your own dataset in the same format:
+- Images: RGB PNG/JPEG files (512x512 recommended)
+- Labels: Class indices (0, 1, 2, ... for multi-class)
+- Change maps: Binary masks (0 = no change, 1 = change)
 
 ## Training
 
@@ -70,7 +73,21 @@ python train.py --config configs/train_config.yaml
 ### Training Options
 
 - `--config`: Path to the configuration file (default: `configs/train_config.yaml`)
-- `--resume`: Path to a checkpoint to resume training from (optional)
+- `--resume`: Path to a checkpoint to resume from (optional)
+
+### Custom Training Example
+
+```python
+# Edit configs/train_config.yaml to customize:
+# - Batch size, learning rate
+# - Number of epochs
+# - GPU settings
+# - Data paths
+```
+
+### Expected Training Time
+- GPU (NVIDIA RTX 3080+): ~2-4 hours for 100 epochs
+- CPU: ~10-20 hours (not recommended)
 
 ## Evaluation
 
@@ -79,6 +96,15 @@ To evaluate a trained model on the test set:
 ```bash
 python evaluate.py --config configs/train_config.yaml --checkpoint path/to/checkpoint.pth
 ```
+
+### Expected Results on SECOND Dataset
+
+| Metric | Value |
+|--------|-------|
+| Overall Accuracy (OA) | 86.7% |
+| Mean IoU (mIoU) | 72.3% |
+| F1 Score (Change) | 68.5% |
+| Separated Kappa (SeK) | 24.1% |
 
 ## Inference
 
@@ -92,50 +118,66 @@ python inference.py \
     --output_dir output/
 ```
 
+### Python API Usage
+
+```python
+import torch
+from src.model import SFSCDNet
+
+# Load model
+model = SFSCDNet(in_channels=3, num_classes=5)
+checkpoint = torch.load('best_model.pth')
+model.load_state_dict(checkpoint['state_dict'])
+model.eval()
+
+# Run inference
+with torch.no_grad():
+    pred_sem1, pred_sem2, pred_change = model(img1, img2)
+```
+
 ## Model Architecture
 
 SFSCDNet consists of:
 
 1. **Dual Encoder**: Shared-weight Siamese network for feature extraction
 2. **Attention Fusion Module**: Combines features from both time steps
+   - ChannelAttention: Focus on important feature channels
+   - SpatialAttention: Focus on important spatial locations
+   - CCAFB: Cascaded Convolutional Attention Fusion Block
 3. **Triple Decoder**:
    - Two semantic decoders for land-cover classification
    - One binary decoder for change detection
 4. **Differentiable Binarization**: For precise change map generation
 
-## Results
+## Project Structure
 
-| Metric | Value |
-|--------|-------|
-| Overall Accuracy (OA) | 86.7% |
-| Mean IoU (mIoU) | 72.3% |
-| F1 Score (Change) | 68.5% |
-| Separated Kappa (SeK) | 24.1% |
-
-## Visualizations
-
-![Sample Prediction](assets/sample_prediction.png)
-
-## Citation
-
-If you find this work useful for your research, please cite:
-
-```bibtex
-@article{sfscdnet2023,
-  title={SFSCDNet: Spatial Flow-based Semantic Change Detection Network for Bi-temporal Remote Sensing Images},
-  author={Your Name and Co-authors},
-  journal={Journal of Remote Sensing},
-  year={2023},
-  publisher={SPIE}
-}
+```
+SFSCDNet-PRJ/
+├── configs/
+│   └── train_config.yaml         # Training configuration
+├── src/
+│   ├── model.py                  # SFSCDNet model architecture
+│   ├── dataset.py                # Data loading and preprocessing
+│   ├── losses.py                 # Custom loss functions
+│   ├── metrics.py                # Evaluation metrics
+│   ├── visualize.py              # Visualization utilities
+│   └── prepare_data.py          # Data preparation script
+├── train.py                      # Training script
+├── evaluate.py                   # Evaluation script
+├── inference.py                  # Inference script
+├── requirements.txt              # Python dependencies
+└── README.md                     # This file
 ```
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the MIT License.
 
 ## Acknowledgments
 
-- This work was supported by [Your Organization/Institution].
-- We thank the authors of the SECOND dataset for providing the benchmark data.
-- Code structure inspired by [mmsegmentation](https://github.com/open-mmlab/mmsegmentation).
+- SECOND dataset authors for providing benchmark data
+- Code structure inspired by [mmsegmentation](https://github.com/open-mmlab/mmsegmentation)
+
+## Contact
+
+For questions or issues, please open a GitHub issue or contact: rxzrosh@gmail.com
